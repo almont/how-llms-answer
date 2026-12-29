@@ -191,8 +191,9 @@ def show_look(look: inside.Look) -> None:
     st.dataframe([{"layer": n, **{c: f"{share:.0%}" for c, share in zip(columns, row)}}
                   for n, row in enumerate(look.attention, 1)], hide_index=True)
     st.caption("How the last piece shares its attention among the pieces up to itself, in each layer "
-               "(averaged over the layer's heads). Much of it often goes to the start piece: the model "
-               "uses it as a place to put attention it does not need.")
+               "(averaged over the layer's heads). Most of it goes to the first piece, in any sentence. The start "
+               "piece only sees itself, so it brings nothing about the sentence, but the model relies on it: "
+               "removing what it sends changes the favourite in most sentences.")
 
     favourite = look.bets[0].piece
     st.subheader("4 · The bets, layer by layer")
