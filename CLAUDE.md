@@ -2,7 +2,7 @@
 
 Study project: a one-page explanation of how an LLM produces an answer, from the typed text to the drawn token (`explainers/how-an-llm-answers.md`), with a local RAG over Markdown as the concrete example. The RAG core flow is hand-written with one function per concept (ADR 0001). Do not add a RAG framework to the core; LlamaIndex comes only in the final comparison step.
 
-- The text of the explainer is written by the user. Do not write or rewrite its sections; when reviewing, point out vague, wrong or jargon-heavy passages and ask questions, and fix only English spelling and grammar, showing each change.
+- The explainer's first draft was written by Claude at the user's request (2026-12-29), as an example; the user edits it from there. Do not rewrite its sections unless asked; when reviewing, point out vague, wrong or jargon-heavy passages and ask questions, and fix only English spelling and grammar, showing each change. Its example numbers ("Hoth" split, " Paris" 92%) are illustrative, not measured on `llama3.2`.
 - `explainers/` is not knowledge base: never ingest it (`tests/test_explainers_not_ingested.py`).
 
 ## Documents

@@ -4,29 +4,47 @@
 
 <!-- Guiding question: what happens to the question before the model reads it? -->
 
+The model never sees your sentence as letters or as whole words. First, a fixed dictionary cuts the text into pieces, called tokens. A common word is usually one piece. A rare word or a name may be split into several, for example "Hoth" could become "H" + "oth". Each piece in the dictionary has a number, so "Where is Hoth?" turns into a short list of numbers. The model only ever works with that list.
+
 ## Pieces become numbers
 
 <!-- Guiding question: why does the model need coordinates instead of words? -->
+
+A piece's number is just a label, like a locker number: locker 512 is not "close" to locker 513 in meaning. So each piece is swapped for a long list of coordinates, a point in a space with hundreds of directions. These coordinates were learned during training, so pieces used in similar ways end up near each other: "planet" lands near "moon", far from "sandwich". The position of each piece in the sentence is also mixed in, because "dog bites man" and "man bites dog" use the same pieces.
 
 ## Each piece looks at the others
 
 <!-- Guiding question: how does the model understand an ambiguous word from its context? -->
 
+A word like "bank" starts with the same coordinates whether you mean a river bank or a savings bank. Then, layer after layer, every piece looks back at the pieces before it and decides how much each one matters to it. If "river" is nearby, "bank" pulls in some of its meaning and its coordinates shift toward the river sense. After many layers, each piece carries the meaning it has in this sentence, not just in the dictionary.
+
 ## The model bets on the next piece
 
 <!-- Guiding question: what comes out of the last layer? -->
+
+At the end of the last layer, the model looks at the final piece and gives a score to every piece in its dictionary: how likely each one is to come next. The scores are turned into percentages that add up to 100%. After "The capital of France is", the piece " Paris" might get 92%, " a" 3%, and thousands of others almost nothing. The model does not write a sentence. It only produces this list of bets for one piece.
 
 ## Someone draws a ticket
 
 <!-- Guiding question: why can the same question give different answers? -->
 
+Next, one piece is picked from the list, like drawing a raffle ticket where likely pieces hold more tickets. That is why the same question can give different answers: a different ticket early on sends the rest of the answer down another path. A setting called temperature changes the raffle. Low temperature gives even more tickets to the favourite, and high temperature spreads them out. At temperature 0 there is no raffle: the favourite always wins.
+
 ## Repeat until it stops
 
 <!-- Guiding question: when does the answer end? -->
 
+The drawn piece is added to the end of the text, and the whole process runs again to bet on the piece after it. An answer is written one piece at a time, each step seeing everything written so far. It stops when the model draws a special "end" piece, or when it hits a limit: a maximum number of pieces, or the end of the space the model can read at once.
+
 ## Inside this RAG
 
 <!-- Guiding question: where do the retrieved excerpts enter this path, and what does that change? -->
+
+This project adds a step before the model reads anything: it searches 104 Wikipedia-style articles for the passages most related to the question. Two searches run side by side. One compares meaning, using a separate small model (`nomic-embed-text`) that turns the question and every passage into coordinates. The other matches keywords. Their results are merged and the top 5 passages are kept (`pipeline.answer`, `store.search_dense`, `store.search_lexical`, `search.rrf`). If even the best passage is not close enough in meaning, the model is not called at all, and the system says it could not find the answer (`search.passes_threshold`).
+
+The passages do not go into the model through a special door. They are pasted into the text as numbered excerpts, followed by the question and a few rules, such as "use only the excerpts" and "cite [1], [2]" (`pipeline.SYSTEM_PROMPT`, `pipeline.build_answer_message`). For the model, they are just more pieces to look at. That is what changes the bets: when " Kepler-16b" is in the excerpts, the pieces of the answer can look at it, and it becomes a likely next piece.
+
+Generation runs at temperature 0 (`ollama.chat`), so the favourite piece always wins, and the same question with the same excerpts gives the same answer. The code sets no maximum number of pieces. The answer ends when the model draws its end piece, helped by the rule "at most three sentences", or when it fills the 4,096 pieces Ollama lets it read and write. After the answer is written, two checks run that do not change how pieces are drawn: sentences without a citation are removed (`grounding.keep_cited`), and a second model judges whether the excerpts support the answer (`grounding.judge`).
 
 <!--
 Where to look in the code (src/rag/):
