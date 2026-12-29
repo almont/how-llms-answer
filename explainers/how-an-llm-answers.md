@@ -4,7 +4,7 @@
 
 <!-- Guiding question: what happens to the question before the model reads it? -->
 
-The model never sees your sentence as letters or as whole words. First, a fixed dictionary cuts the text into pieces, called tokens. A common word is usually one piece. A rare word or a name may be split into several, for example "Hoth" could become "H" + "oth". Each piece in the dictionary has a number, so "Where is Hoth?" turns into a short list of numbers. The model only ever works with that list.
+The model never sees your sentence as letters or as whole words. First, a fixed dictionary cuts the text into pieces, called tokens. A common word is usually one piece. A rare word or a name may be split into several: in `llama3.2:3b`, "Hoth" becomes two pieces, " H" + "oth" (the space before a word sticks to its first piece). Each piece in the dictionary has a number, so "Where is Hoth?" turns into a short list of numbers. The model only ever works with that list.
 
 ## Pieces become numbers
 
@@ -22,7 +22,7 @@ A word like "bank" starts with the same coordinates whether you mean a river ban
 
 <!-- Guiding question: what comes out of the last layer? -->
 
-At the end of the last layer, the model looks at the final piece and gives a score to every piece in its dictionary: how likely each one is to come next. The scores are turned into percentages that add up to 100%. After "The capital of France is", the piece " Paris" might get 92%, " a" 3%, and thousands of others almost nothing. The model does not write a sentence. It only produces this list of bets for one piece.
+At the end of the last layer, the model looks at the final piece and gives a score to every piece in its dictionary: how likely each one is to come next. The scores are turned into percentages that add up to 100%. After "The capital of France is", `llama3.2:3b` gives " Paris" about 61%, " located" about 10%, and spreads the rest over thousands of other pieces. The model does not write a sentence. It only produces this list of bets for one piece.
 
 ## Someone draws a ticket
 
