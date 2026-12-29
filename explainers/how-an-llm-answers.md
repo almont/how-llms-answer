@@ -2,39 +2,39 @@
 
 ## Text becomes pieces
 
-<!-- Guiding question: what happens to the question before the model reads it? -->
+<!-- Guiding question: what happens to the typed text (a question, or a theme) before the model reads it? -->
 
-The model never sees your sentence as letters or as whole words. First, a fixed dictionary cuts the text into pieces, called tokens. A common word is usually one piece. A rare word or a name may be split into several: in `llama3.2:3b`, "Hoth" becomes two pieces, " H" + "oth" (the space before a word sticks to its first piece). Each piece in the dictionary has a number, so "Where is Hoth?" turns into a short list of numbers. The model only ever works with that list.
+The model never sees your sentence as letters or as whole words. First, a fixed dictionary cuts the text into pieces, called tokens. The dictionary was made before the model was trained, and it never changes: in `llama3.2:3b`, it has 128,256 pieces. A common word is usually one piece. A rare word or a name may be split into several: in `llama3.2:3b`, "Hoth" becomes two pieces, " H" + "oth" (the space before a word sticks to its first piece). Each piece in the dictionary has a number, so "Where is Hoth?" turns into a short list of numbers. From here on, the model works with that list of numbers, not with letters.
 
 ## Pieces become numbers
 
 <!-- Guiding question: why does the model need coordinates instead of words? -->
 
-A piece's number is just a label, like a locker number: locker 512 is not "close" to locker 513 in meaning. So each piece is swapped for a long list of coordinates: in `llama3.2:3b`, 3,072 of them, a point in a space with 3,072 directions. These coordinates were learned during training, so pieces used in similar ways end up near each other: "planet" lands near "moon", far from "sandwich". The position of each piece in the sentence is also mixed in, because "dog bites man" and "man bites dog" use the same pieces.
+A piece's number is just a label, like a locker number: locker 512 is not "close" to locker 513 in meaning. So each piece is swapped for a long list of coordinates: in `llama3.2:3b`, 3,072 of them, a point in a space with 3,072 directions. These coordinates were learned during training, when the model read a huge amount of text and its numbers were adjusted, again and again, to bet better on the next piece. Pieces used in similar ways end up near each other: "planet" lands near "moon", far from "sandwich". The model also needs the order, because "dog bites man" and "man bites dog" use the same pieces. In `llama3.2:3b`, the order is not added to the coordinates here; it comes in at the next step, when the pieces look at each other and take into account how far apart they are.
 
 ## Each piece looks at the others
 
 <!-- Guiding question: how does the model understand an ambiguous word from its context? -->
 
-A word like "bank" starts with the same coordinates whether you mean a river bank or a savings bank. Then, layer after layer (28 of them in `llama3.2:3b`), every piece looks back at the pieces before it and decides how much each one matters to it. If "river" is nearby, "bank" pulls in some of its meaning and its coordinates shift toward the river sense. After many layers, each piece carries the meaning it has in this sentence, not just in the dictionary.
+A word like "bank" starts with the same coordinates whether you mean a river bank or a savings bank. Then, layer after layer (28 of them in `llama3.2:3b`), every piece looks back at the pieces before it and decides how much each one matters to it. It does this by matching: each piece turns its coordinates into a kind of question, each earlier piece turns its own into a kind of label, and the better a label matches the question, the more that piece counts. If "river" is nearby, "bank" pulls in some of its meaning and its coordinates shift toward the river sense. Each layer also has a second step, in which every piece goes through a calculation on its own coordinates, without looking at the others; much of what the model learned about words and the world is thought to be stored there. After many layers, each piece carries the meaning it has in this sentence, not just in the dictionary.
 
 ## The model bets on the next piece
 
 <!-- Guiding question: what comes out of the last layer? -->
 
-At the end of the last layer, the model looks at the final piece and gives a score to every piece in its dictionary: how likely each one is to come next. The scores are turned into percentages that add up to 100%. After "The capital of France is", `llama3.2:3b` gives " Paris" about 61%, " located" about 10%, and spreads the rest over the other 128,000 or so pieces in its dictionary. The model does not write a sentence. It only produces this list of bets for one piece.
+At the end of the last layer, the model takes the coordinates of the final piece, as the layers have changed them, and turns them into a score for every piece in its dictionary: how likely each one is to come next. The scores are turned into percentages that add up to 100%. After "The capital of France is", `llama3.2:3b` gives " Paris" about 61%, " located" about 10%, and spreads the rest over the other 128,000 or so pieces in its dictionary. The model does not write a sentence. It only produces this list of bets for one piece.
 
 ## Someone draws a ticket
 
 <!-- Guiding question: why can the same question give different answers? -->
 
-Next, one piece is picked from the list, like drawing a raffle ticket where likely pieces hold more tickets. That is why the same question can give different answers: a different ticket early on sends the rest of the answer down another path. A setting called temperature changes the raffle. Low temperature gives even more tickets to the favourite, and high temperature spreads them out. At temperature 0 there is no raffle: the favourite always wins.
+Next, one piece is picked from the list, like drawing a raffle ticket where likely pieces hold more tickets. The model does not do this: the program that runs it does (in this project, Ollama). The model only gives the bets. That is why the same question can give different answers: a different ticket early on sends the rest of the answer down another path. A setting called temperature changes the raffle. Low temperature gives even more tickets to the favourite, and high temperature spreads them out. At temperature 0 there is no raffle: the favourite always wins.
 
 ## Repeat until it stops
 
 <!-- Guiding question: when does the answer end? -->
 
-The drawn piece is added to the end of the text, and the whole process runs again to bet on the piece after it. An answer is written one piece at a time, each step seeing everything written so far. It stops when the model draws a special "end" piece, or when it hits a limit: a maximum number of pieces, or the end of the space the model can read at once.
+The drawn piece is added to the end of the text, and the process runs again to bet on the piece after it. The program keeps the work already done for the earlier pieces, so each step only computes the new piece, which still looks back at all of them. An answer is written one piece at a time, each step seeing everything written so far. It stops when the model draws a special "end" piece, or when it hits a limit: a maximum number of pieces, or the end of the space the model can read at once, called its context: 4,096 pieces, as Ollama loads `llama3.2:3b` on this machine.
 
 ## Inside this generator
 
@@ -42,7 +42,7 @@ The drawn piece is added to the end of the text, and the whole process runs agai
 
 When you type a theme, such as "A day at Copacabana beach", the project does not send it alone. It puts a few instructions in front: write a short chronicle, in English, in exactly three paragraphs (`generate.SYSTEM_PROMPT`). Instructions and theme travel together to Ollama, which runs `llama3.2:3b` on this machine (`generate.request_body`). Ollama cuts them into pieces; the project's own code never sees that cut.
 
-Every step above happens inside Ollama, but the project asks to see the result of two of them. For each piece the model writes, Ollama also sends back the model's five strongest bets and its bet on the piece that was drawn (`"logprobs"` in `generate.request_body`). These are the model's own percentages: changing the temperature does not change them; it only changes the raffle. The raffle has two more fixed rules, written in `config.py`: only the 40 strongest bets take part, and among them only the smallest group that adds up to 90%.
+Every step above happens inside Ollama, but the project asks to see the result of two of them. For each piece the model writes, Ollama also sends back the model's five strongest bets and its bet on the piece that was drawn (`"logprobs"` in `generate.request_body`). These are the model's own percentages: changing the temperature does not change them; it only changes the raffle. The raffle has two more fixed rules, written in `config.py`, and Ollama applies them in this order: first only the 40 strongest bets stay, their percentages recalculated among them; then only the smallest group of those that adds up to 90%. Temperature acts last, among what is left.
 
 The page shows each piece as soon as it is drawn (`generate.stream`). When the raffle picks a piece that was not the strongest bet, that piece turns yellow, and hovering over any piece shows its bets (`app.highlighted`). At temperature 0.8, one chronicle about Copacabana had 340 pieces, and 70 of them were not the favourite. At temperature 0, none are.
 
@@ -54,7 +54,7 @@ For each of the 28 layers, the tab shows how the last piece, " is", shares its a
 
 The text ends when the model draws its end piece, or when it reaches 600 pieces (`config.MAX_PIECES`), and the page says which. Three short paragraphs take about 300.
 
-Temperature 0 does not promise exactly the same text every time. The favourite always wins, but which piece is the favourite can depend on tiny differences in the arithmetic. The first time the model ran after being loaded, piece 27 of the Copacabana chronicle was a near-tie: " Beach" 19.4% against " Women" 18.6%. On later runs, " Women" was ahead, 19.3% against 19.1%, and from there the two texts went different ways. The later runs then repeated each other exactly.
+Temperature 0 does not promise exactly the same text every time. The favourite always wins, but which piece is the favourite can change with tiny differences in the numbers. Ollama keeps the work done on the last text it read, and when the same text comes again it reuses that work instead of computing it from scratch. The two ways give very slightly different numbers. In the Copacabana chronicle, the 28th piece was a near-tie: computed from scratch, " Beach" 19.4% against " Women" 18.6%; reused, " Women" 19.3% against " Beach" 19.1%. From there the two texts went different ways, to 281 pieces and 299. Runs that reuse the work repeat each other exactly.
 
 <!--
 Where to look in the code (src/textgen/):
@@ -65,7 +65,7 @@ The text the model reads
 
 The bets and the draw
 - generate.py, request_body(): "logprobs": True and "top_logprobs": config.TOP_BETS (5) ask Ollama for the model's bets on every piece.
-- config.py: MODEL = "llama3.2:3b", TEMPERATURE = 0.8 (default), TOP_K = 40, TOP_P = 0.9. Which of these change the bets, and which only change the draw? (Measured: the bets do not change with temperature; see CLAUDE.md.)
+- config.py: MODEL = "llama3.2:3b", TEMPERATURE = 0.8 (default), TOP_K = 40, TOP_P = 0.9. Which of these change the bets, and which only change the draw? (Measured: the bets do not change with temperature; the draw applies TOP_K, then TOP_P, then temperature; see CLAUDE.md.)
 - generate.py, Piece.favourite and Result.surprises: when did the draw not pick the strongest bet?
 - app.py, highlighted(): the pieces on yellow on the page.
 
@@ -85,6 +85,6 @@ Inside the model (optional: uv sync --group inside, and the model file; see READ
 - app.py, the "Inside the model" tab.
 
 Same theme, same text?
-- At temperature 0, Result.surprises is always 0. Is the text then always the same? (See CLAUDE.md: the first call after the model loads flipped a near-tie at piece 27.)
+- At temperature 0, Result.surprises is always 0. Is the text then always the same? (See CLAUDE.md: a prompt computed from scratch and the same prompt reused from Ollama's cache flipped a near-tie at the 28th piece.)
 - tests/test_end_to_end.py: what does the integration test check, and why does it warm up first?
 -->
