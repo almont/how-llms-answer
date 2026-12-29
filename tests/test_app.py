@@ -60,3 +60,18 @@ def test_compare_says_so_when_the_texts_are_identical(ollama):
     at.button[1].click()
     at.run()
     assert any("**identical**" in m.value for m in at.markdown)
+
+
+def test_an_empty_theme_says_why_nothing_was_written(ollama):
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    for button in (0, 1):  # Write, then Compare
+        at.button[button].click()
+        at.run()
+        assert [w.value for w in at.warning] == ["Type a theme first: the grey text in the box is only an example."]
+    assert ollama.sent == []
+
+
+def test_the_progress_messages_are_gone_when_the_text_is_done(ollama):
+    at = compared(ollama)
+    assert not at.info
+    assert not any("Writing…" in c.value or "Starts when A" in c.value for c in at.caption)

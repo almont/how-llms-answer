@@ -36,16 +36,24 @@ def highlighted(result: Result, split: int | None = None) -> str:
 
 def written_live(theme: str, temperature: float, where) -> Result:
     """Generate, showing the text in `where` as each piece is drawn."""
+    progress = where.empty()
     live = where.empty()
+    progress.info("⏳ Waiting for the model's first piece… (the first call after loading takes a few seconds)")
     drawn: list[Piece] = []
 
     def show(piece: Piece) -> None:
         drawn.append(piece)
+        progress.caption(f"⏳ Writing… {len(drawn)} pieces drawn")
         live.markdown("".join(p.text for p in drawn) + " ▌")
 
-    result = generate(theme, temperature, on_piece=show)
-    live.empty()
-    return result
+    try:
+        return generate(theme, temperature, on_piece=show)
+    finally:
+        progress.empty()
+        live.empty()
+
+
+EMPTY_THEME = "Type a theme first: the grey text in the box is only an example."
 
 
 def summary(where, result: Result, temperature: float) -> None:
@@ -80,7 +88,9 @@ with write_tab:
                                 help="0: the strongest bet always wins. Higher: weaker bets win more often.")
         asked = st.form_submit_button("Write")
 
-    if asked and theme.strip():
+    if asked and not theme.strip():
+        st.warning(EMPTY_THEME)
+    elif asked:
         st.session_state.update(result=written_live(theme, temperature, st), used_temperature=temperature)
 
     if "result" in st.session_state:  # kept across reruns, such as the toggle below
@@ -108,11 +118,16 @@ with compare_tab:
         temp_b = right_t.slider("Temperature B", 0.0, 1.5, 1.2, 0.1)
         compared = st.form_submit_button("Compare")
 
-    if compared and compare_theme.strip():
+    if compared and not compare_theme.strip():
+        st.warning(EMPTY_THEME)
+    elif compared:
         col_a, col_b = st.columns(2)
         col_a.markdown(f"**A · temperature {temp_a}**")
         col_b.markdown(f"**B · temperature {temp_b}**")
+        waiting_b = col_b.empty()
+        waiting_b.caption("⏸ Starts when A is finished.")
         a = written_live(compare_theme, temp_a, col_a)
+        waiting_b.empty()
         b = written_live(compare_theme, temp_b, col_b)
         st.session_state.compared = (a, temp_a, b, temp_b)
 
