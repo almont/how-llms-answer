@@ -1,8 +1,12 @@
-# from-prompt-to-token
+# how-llms-answer
 
-A local RAG (retrieval-augmented generation) system over Markdown files, written by hand to learn how each piece works: chunking, embeddings, a vector database, keyword, semantic and hybrid search, prompts, grounding checks and evals.
+A one-page explanation, without jargon, of how an LLM produces an answer: from the typed text to the drawn token. A local RAG (retrieval-augmented generation) system over Wikipedia articles, written by hand, is the concrete example: the page points to the places in its code where each step happens.
 
-Everything runs on one machine: PostgreSQL with pgvector and Ollama in Docker, and the Python app directly on the host.
+Everything runs on one machine: PostgreSQL with pgvector and Ollama in Docker, and the Python app directly on the host. The RAG comes from the project from-prompt-to-token.
+
+## How an LLM answers
+
+[explainers/how-an-llm-answers.md](explainers/how-an-llm-answers.md): from the question to the token, step by step, and where the retrieved excerpts come in. `explainers/` is not part of the knowledge base and is never ingested (`tests/test_explainers_not_ingested.py`).
 
 ## Status
 
