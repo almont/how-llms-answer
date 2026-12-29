@@ -1,21 +1,15 @@
 [project]
-name = "rag-local"
+name = "how-llms-answer"
 version = "0.1.0"
-description = "Local RAG over Markdown, written by hand to learn the concepts"
+description = "A theme becomes a short text, written by a local LLM one drawn piece at a time, with the bets behind each piece"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "httpx>=0.27",
-    "psycopg[binary]>=3.2",
-    "pgvector>=0.3",
     "streamlit>=1.69.0",
 ]
 
 [dependency-groups]
 dev = [
-    "llama-index-core>=0.14.26",
-    "llama-index-embeddings-ollama>=0.11.0",
-    "llama-index-llms-ollama>=0.12.0",
-    "llama-index-vector-stores-postgres>=0.10.0",
     "pytest>=8",
 ]
 
@@ -24,10 +18,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/rag", "evals"]
+packages = ["src/textgen"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: needs docker compose services and models"]
+markers = ["integration: needs the Ollama service and the llama3.2:3b model"]
 addopts = "-m 'not integration'"
-asyncio_default_fixture_loop_scope = "function"
