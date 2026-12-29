@@ -2,9 +2,6 @@ name: ci
 on:
   push:
   pull_request:
-env:
-  # nltk (via LlamaIndex) refuses hardlinked data files; uv hardlinks from its cache by default.
-  UV_LINK_MODE: copy
 jobs:
   unit:
     runs-on: ubuntu-latest
@@ -12,4 +9,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --python 3.13
-      - run: uv run pytest -q   # integration tests (Docker + models) are excluded by default
+      - run: uv run pytest -q   # integration tests (Ollama + model) are excluded by default
