@@ -14,6 +14,7 @@ Study project: a one-page explanation of how an LLM produces an answer, from the
 ## Commands (verified 2026-12-23)
 
 - Services: `docker compose up -d` (Postgres on 127.0.0.1:5433, Ollama on 127.0.0.1:11434).
+- `compose.yaml` pins the project name `from-prompt-to-token`, so the services reuse that project's containers and volumes: the ingested store (104 documents, 3,069 chunks, checked 2026-12-29) and the downloaded models. Without it, Compose names volumes after this folder and starts empty.
 - Install: `uv sync --python 3.13`.
 - Unit tests: `uv run pytest -q`.
 - End-to-end test: `uv run pytest -q -m integration`.

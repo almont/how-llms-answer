@@ -1,3 +1,6 @@
+# Same project name as from-prompt-to-token, so this repository reuses its containers and volumes (ingested store, downloaded models).
+name: from-prompt-to-token
+
 services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg17
