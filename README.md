@@ -4,7 +4,7 @@ Give a theme, such as "A day at Copacabana beach", and a local LLM writes a shor
 
 The **Compare** tab writes the same theme at two temperatures, side by side, and shows where the two texts split: up to that piece both read the same text and had the same bets, so the difference comes only from the draw.
 
-The **Inside the model** tab goes where Ollama does not: it runs the same `llama3.2:3b` weights itself, on the CPU, and shows a sentence's pieces and their numbers, the first coordinates of each piece, where the last piece looks in each layer, what the model would bet after each of its 28 layers, and which words have nearby coordinates. It is optional (see below).
+The **Inside the model** tab goes where Ollama does not: it runs the same `llama3.2:3b` weights itself, on the CPU, and shows a sentence's pieces and their numbers, the first coordinates of each piece, where the last piece looks in each layer, what the model would bet after each of its 28 layers, how the bets change when a step is switched off in some layers (the second step, the looking step, or what the start piece sends), and which words have nearby coordinates. It is optional (see below).
 
 Everything runs on one machine: Ollama in Docker with `llama3.2:3b`, and the Python app directly on the host.
 
