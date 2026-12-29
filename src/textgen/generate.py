@@ -6,7 +6,7 @@ Temperature, TOP_K and TOP_P only change how the piece is drawn from them.
 
 import json
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 import httpx
@@ -90,12 +90,30 @@ def stream(theme: str, temperature: float = config.TEMPERATURE) -> Iterator[Piec
                 return
 
 
-def generate(theme: str, temperature: float = config.TEMPERATURE) -> Result:
+def generate(theme: str, temperature: float = config.TEMPERATURE,
+             on_piece: Callable[[Piece], None] | None = None) -> Result:
+    """Collect the whole text; on_piece(piece) is called as each piece is drawn, for live display."""
     result = Result("")
     for item in stream(theme, temperature):
         if isinstance(item, Finished):
             result.reason = item.reason
         else:
             result.pieces.append(item)
+            if on_piece:
+                on_piece(item)
     result.text = "".join(p.text for p in result.pieces)
     return result
+
+
+def first_split(a: Result, b: Result) -> int | None:
+    """Index of the first piece where the two texts differ; None if they are identical.
+
+    Up to that index both runs read the same text, so the model's bets there should match:
+    the difference comes from the draw (or, rarely, from tiny differences in the arithmetic).
+    """
+    for n, (x, y) in enumerate(zip(a.pieces, b.pieces)):
+        if x.text != y.text:
+            return n
+    if len(a.pieces) == len(b.pieces):
+        return None
+    return min(len(a.pieces), len(b.pieces))

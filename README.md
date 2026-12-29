@@ -2,6 +2,8 @@
 
 Give a theme, such as "A day at Copacabana beach", and a local LLM writes a short chronicle about it in English, in three paragraphs. The page shows what happens inside: every piece the model drew, its bets for each piece, and where the draw did not pick the favourite.
 
+The **Compare** tab writes the same theme at two temperatures, side by side, and shows where the two texts split: up to that piece both read the same text and had the same bets, so the difference comes only from the draw.
+
 Everything runs on one machine: Ollama in Docker with `llama3.2:3b`, and the Python app directly on the host.
 
 ## How an LLM answers
@@ -18,10 +20,10 @@ docker compose exec ollama ollama pull llama3.2:3b
 uv sync --python 3.13
 
 uv run streamlit run src/textgen/app.py    # page on http://localhost:8501
-uv run python -m textgen "A day at Copacabana beach" [--temperature 0.8] [--inside]
+uv run python -m textgen "A day at Copacabana beach" [--temperature 0.8] [--inside] [--versus 1.2]
 ```
 
-`--inside` lists every piece with the model's five strongest bets; `*` marks a piece the draw took although it was not the favourite.
+`--inside` lists every piece with the model's five strongest bets; `*` marks a piece the draw took although it was not the favourite. `--versus T` also writes at temperature T and shows where the two texts split, with each side's bets at that piece.
 
 Ollama listens on `127.0.0.1:11434`. Override with `TEXTGEN_OLLAMA_URL`; change the model with `TEXTGEN_MODEL`.
 

@@ -23,15 +23,22 @@ PIECES = [
 ]
 
 
+# The same bets, but the draw takes the favourite " is" at piece 3: "The sea is".
+FAVOURITES = PIECES[:2] + [entry(" is", {" is": 0.7, " hums": 0.2, " was": 0.1})]
+
+
 @pytest.fixture
 def ollama(monkeypatch):
-    """Serve PIECES one per line and finish with done_reason; returns the request bodies it received."""
+    """Serve PIECES one per line (or by_temperature[t] for a request at temperature t) and finish with
+    done_reason; returns the request bodies it received."""
     sent = []
-    state = {"reason": "stop", "pieces": PIECES}
+    state = {"reason": "stop", "pieces": PIECES, "by_temperature": {}}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        sent.append(json.loads(request.content))
-        lines = [{"message": {"content": e["token"]}, "logprobs": [e], "done": False} for e in state["pieces"]]
+        body = json.loads(request.content)
+        sent.append(body)
+        pieces = state["by_temperature"].get(body["options"]["temperature"], state["pieces"])
+        lines = [{"message": {"content": e["token"]}, "logprobs": [e], "done": False} for e in pieces]
         lines.append({"message": {"content": ""}, "done": True, "done_reason": state["reason"]})
         return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines).encode())
 
