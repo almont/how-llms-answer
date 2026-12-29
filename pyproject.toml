@@ -12,6 +12,24 @@ dependencies = [
 dev = [
     "pytest>=8",
 ]
+# The "Inside the model" tab: runs llama3.2:3b itself, on the CPU. Install with `uv sync --group inside`.
+inside = [
+    "accelerate>=1.0",
+    "gguf>=0.10",
+    "torch>=2.5",
+    "transformers>=4.46",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]
@@ -22,5 +40,8 @@ packages = ["src/textgen"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: needs the Ollama service and the llama3.2:3b model"]
-addopts = "-m 'not integration'"
+markers = [
+    "integration: needs the Ollama service and the llama3.2:3b model",
+    "inside: needs the inside group and the model file (~/.cache/textgen/llama3.2-3b.gguf)",
+]
+addopts = "-m 'not integration and not inside'"

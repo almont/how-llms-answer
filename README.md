@@ -4,6 +4,8 @@ Give a theme, such as "A day at Copacabana beach", and a local LLM writes a shor
 
 The **Compare** tab writes the same theme at two temperatures, side by side, and shows where the two texts split: up to that piece both read the same text and had the same bets, so the difference comes only from the draw.
 
+The **Inside the model** tab goes where Ollama does not: it runs the same `llama3.2:3b` weights itself, on the CPU, and shows a sentence's pieces and their numbers, the first coordinates of each piece, where the last piece looks in each layer, what the model would bet after each of its 28 layers, and which words have nearby coordinates. It is optional (see below).
+
 Everything runs on one machine: Ollama in Docker with `llama3.2:3b`, and the Python app directly on the host.
 
 ## How an LLM answers
@@ -25,6 +27,15 @@ uv run python -m textgen "A day at Copacabana beach" [--temperature 0.8] [--insi
 
 `--inside` lists every piece with the model's five strongest bets; `*` marks a piece the draw took although it was not the favourite. `--versus T` also writes at temperature T and shows where the two texts split, with each side's bets at that piece.
 
+For the **Inside the model** tab (optional; about 1 GB of packages, and 9 GB of memory while the model is loaded):
+
+```sh
+uv sync --python 3.13 --group inside
+mkdir -p ~/.cache/textgen && docker cp from-prompt-to-token-ollama-1:/root/.ollama/models/blobs/sha256-dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff ~/.cache/textgen/llama3.2-3b.gguf
+```
+
+The second line copies the model file Ollama runs (1.9 GB) out of its volume; `TEXTGEN_MODEL_FILE` points elsewhere. Without these, the tab says what is missing and the rest of the page works as before.
+
 Ollama listens on `127.0.0.1:11434`. Override with `TEXTGEN_OLLAMA_URL`; change the model with `TEXTGEN_MODEL`.
 
 ## What the numbers mean
@@ -38,7 +49,10 @@ Ollama listens on `127.0.0.1:11434`. Override with `TEXTGEN_OLLAMA_URL`; change 
 ```sh
 uv run pytest -q                 # unit tests, with a fake Ollama (also in CI)
 uv run pytest -q -m integration  # with the real model; needs the service and llama3.2:3b
+uv run pytest -q -m inside       # the Inside tab's model run here; needs the inside group and the model file
 ```
+
+The unit tests for the Inside tab use a tiny random model and are skipped when the `inside` group is not installed (as in CI).
 
 ## History
 

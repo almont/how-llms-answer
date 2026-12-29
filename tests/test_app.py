@@ -73,5 +73,5 @@ def test_an_empty_theme_says_why_nothing_was_written(ollama):
 
 def test_the_progress_messages_are_gone_when_the_text_is_done(ollama):
     at = compared(ollama)
-    assert not at.info
+    assert not any("Waiting for the model" in i.value for i in at.info)
     assert not any("Writing…" in c.value or "Starts when A" in c.value for c in at.caption)

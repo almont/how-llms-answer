@@ -2,13 +2,14 @@
 
 Run with: uv run streamlit run src/textgen/app.py
 Tab "Write": one text and its pieces. Tab "Compare": the same theme at two temperatures, and where they split.
+Tab "Inside the model": the same model run here, on the CPU, to show the steps before the bets (textgen.inside).
 """
 
 import html
 
 import streamlit as st
 
-from textgen import config
+from textgen import config, inside
 from textgen.generate import Piece, Result, first_split, generate
 
 REASONS = {"stop": "the model drew its end piece", "length": f"it reached the limit of {config.MAX_PIECES} pieces"}
@@ -79,7 +80,7 @@ with st.sidebar:
     st.caption("The percentages are the model's own bets. Temperature does not change them; "
                "it only changes how the piece is drawn from them.")
 
-write_tab, compare_tab = st.tabs(["Write", "Compare"])
+write_tab, compare_tab, inside_tab = st.tabs(["Write", "Compare", "Inside the model"])
 
 with write_tab:
     with st.form("write"):
@@ -163,3 +164,99 @@ with compare_tab:
             col.markdown(highlighted(result, split), unsafe_allow_html=True)
             summary(col, result, temp)
         st.caption("Yellow: not the favourite. Dotted underline after ⟩: where this text differs from the other.")
+
+
+@st.cache_resource(show_spinner=False)
+def inside_model() -> inside.Model:
+    return inside.load()  # once per server, shared by every visitor
+
+
+def show_look(look: inside.Look) -> None:
+    last = visible(look.pieces[-1][1])
+
+    st.subheader("1 · Text becomes pieces")
+    st.dataframe([{"#": n, "piece": visible(p), "number in the dictionary": number}
+                  for n, (number, p) in enumerate(look.pieces)], hide_index=True)
+    st.caption(f"`{look.pieces[0][1]}` is the start piece. Ollama adds it too, and the model always expects it.")
+
+    st.subheader("2 · Pieces become numbers")
+    shown = len(look.coordinates[0])
+    st.dataframe([{"piece": visible(p), **{str(i + 1): round(c, 3) for i, c in enumerate(row)}, "…": "…"}
+                  for (_, p), row in zip(look.pieces, look.coordinates)], hide_index=True)
+    st.caption(f"The first {shown} of the {look.size:,} coordinates of each piece, before any layer. "
+               "Below, compare the coordinates of single words.")
+
+    st.subheader(f"3 · Where the last piece, `{last}`, looks")
+    columns = [f"{n} {visible(p)}" for n, (_, p) in enumerate(look.pieces)]
+    st.dataframe([{"layer": n, **{c: f"{share:.0%}" for c, share in zip(columns, row)}}
+                  for n, row in enumerate(look.attention, 1)], hide_index=True)
+    st.caption("How the last piece shares its attention among the pieces up to itself, in each layer "
+               "(averaged over the layer's heads). Much of it often goes to the start piece: the model "
+               "uses it as a place to put attention it does not need.")
+
+    favourite = look.bets[0].piece
+    st.subheader("4 · The bets, layer by layer")
+    st.line_chart({f"bet on {visible(favourite)}": [layer.final_favourite for layer in look.layers]},
+                  x_label="layer (0: before any layer)", y_label="probability")
+    st.dataframe([{"layer": layer.number, "strongest bet": visible(layer.bets[0].piece),
+                   "its bet": f"{layer.bets[0].probability:.1%}",
+                   f"bet on {visible(favourite)}": f"{layer.final_favourite:.1%}"} for layer in look.layers],
+                 hide_index=True)
+    st.caption("What the model would bet if it stopped after each layer: the coordinates of the last piece "
+               "at that point go through the same final step as after the last layer.")
+
+    st.subheader("5 · The final bets")
+    st.dataframe([{"bet": visible(b.piece), "probability": f"{b.probability:.1%}"} for b in look.bets],
+                 hide_index=True)
+    st.caption("The same kind of bets Ollama sends back. The weights are the same file, but computed here in "
+               "a different way (on the CPU, in bfloat16), so the percentages can differ slightly.")
+
+
+with inside_tab:
+    st.markdown("Ollama only sends back the final bets. This tab runs the same `llama3.2:3b` weights here, "
+                "on the CPU, to show the steps before them, as in the explainer's sections.")
+    problem = inside.missing()
+    if problem:
+        st.info(problem)
+    elif not st.session_state.get("inside_loaded"):
+        st.caption("Loading takes about 1.5 minutes and 9 GB of memory, once while the page server runs.")
+        if st.button("Load the model"):
+            with st.spinner("⏳ Loading llama3.2:3b on the CPU…"):
+                inside_model()
+            st.session_state.inside_loaded = True
+            st.rerun()
+    else:
+        model = inside_model()
+        with st.form("inside"):
+            sentence = st.text_input("The beginning of a sentence", value="The capital of France is")
+            looked = st.form_submit_button("Look inside")
+        if looked and not sentence.strip():
+            st.warning("Type the beginning of a sentence first.")
+        elif looked:
+            with st.spinner("⏳ Running the pieces through the layers…"):
+                st.session_state.inside_look = model.look(sentence)
+        if "inside_look" in st.session_state:
+            show_look(st.session_state.inside_look)
+
+        st.divider()
+        st.subheader("Which words have nearby coordinates?")
+        with st.form("neighbours"):
+            word = st.text_input("A word", value="planet")
+            others = st.text_input("Compare it with (separated by commas)", value="moon, sandwich")
+            near = st.form_submit_button("Compare coordinates")
+        if near:
+            try:
+                st.session_state.found_neighbours = (
+                    word, model.neighbours(word),
+                    [(o.strip(), model.similarity(word, o)) for o in others.split(",") if o.strip()],
+                )
+            except ValueError as refused:
+                st.warning(f"{refused}. Only one-piece words have coordinates of their own.")
+        if "found_neighbours" in st.session_state:
+            word, found, compared_with = st.session_state.found_neighbours
+            for (other, similarity), col in zip(compared_with, st.columns(max(len(compared_with), 1))):
+                col.metric(f"{word} · {other}", f"{similarity:.3f}")
+            st.dataframe([{"nearest piece": visible(n.piece), "similarity": round(n.similarity, 3)} for n in found],
+                         hide_index=True)
+            st.caption("Similarity of the coordinates before any layer: 1 means the same direction, "
+                       "0 unrelated. The nearest pieces are often the same word in another spelling.")
