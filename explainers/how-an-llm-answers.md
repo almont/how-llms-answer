@@ -40,6 +40,16 @@ The drawn piece is added to the end of the text, and the whole process runs agai
 
 <!-- Guiding question: where does each step above happen when you give this project a theme, and what can you see of it on the page? -->
 
+When you type a theme, such as "A day at Copacabana beach", the project does not send it alone. It puts a few instructions in front: write a short chronicle, in English, in exactly three paragraphs (`generate.SYSTEM_PROMPT`). Instructions and theme travel together to Ollama, which runs `llama3.2:3b` on this machine (`generate.request_body`). Ollama cuts them into pieces; the project's own code never sees that cut.
+
+Every step above happens inside Ollama, but the project asks to see the result of two of them. For each piece the model writes, Ollama also sends back the model's five strongest bets and its bet on the piece that was drawn (`"logprobs"` in `generate.request_body`). These are the model's own percentages: changing the temperature does not change them, it only changes the raffle. The raffle has two more fixed rules, written in `config.py`: only the 40 strongest bets take part, and among them only the smallest group that adds up to 90%.
+
+The page shows each piece as soon as it is drawn (`generate.stream`). When the raffle picks a piece that was not the strongest bet, that piece turns yellow, and hovering over any piece shows its bets (`app.highlighted`). At temperature 0.8, one chronicle about Copacabana had 340 pieces, and 70 of them were not the favourite. At temperature 0, none are.
+
+The text ends when the model draws its end piece, or when it reaches 600 pieces (`config.MAX_PIECES`), and the page says which. Three short paragraphs take about 300.
+
+Temperature 0 does not promise exactly the same text every time. The favourite always wins, but which piece is the favourite can depend on tiny differences in the arithmetic. The first time the model ran after being loaded, piece 27 of the Copacabana chronicle was a near-tie: " Beach" 19.4% against " Women" 18.6%. On later runs, " Women" was ahead, 19.3% against 19.1%, and from there the two texts went different ways. The later runs then repeated each other exactly.
+
 <!--
 Where to look in the code (src/textgen/):
 

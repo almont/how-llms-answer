@@ -2,7 +2,7 @@
 
 Study project: a theme becomes a short chronicle (English, three paragraphs) written by a local LLM, and the page shows every drawn piece with the model's bets. It goes with `explainers/how-an-llm-answers.md`, a one-page explanation of how an LLM produces text, from the typed text to the drawn token.
 
-- The explainer's first draft was written by Claude at the user's request (2026-12-29), as an example; the user edits it from there. Do not rewrite its sections unless asked; when reviewing, point out vague, wrong or jargon-heavy passages and ask questions, and fix only English spelling and grammar, showing each change.
+- The explainer's first draft, including the section "Inside this generator", was written by Claude at the user's request (2026-12-29), as an example; the user edits it from there. Do not rewrite its sections unless asked; when reviewing, point out vague, wrong or jargon-heavy passages and ask questions, and fix only English spelling and grammar, showing each change.
 - The repository started as a copy of the from-prompt-to-token RAG (commit fbb2033). The RAG was removed on 2026-12-29 when the goal changed; it is in the git history.
 
 ## Code
