@@ -42,9 +42,11 @@ The drawn piece is added to the end of the text, and the whole process runs agai
 
 When you type a theme, such as "A day at Copacabana beach", the project does not send it alone. It puts a few instructions in front: write a short chronicle, in English, in exactly three paragraphs (`generate.SYSTEM_PROMPT`). Instructions and theme travel together to Ollama, which runs `llama3.2:3b` on this machine (`generate.request_body`). Ollama cuts them into pieces; the project's own code never sees that cut.
 
-Every step above happens inside Ollama, but the project asks to see the result of two of them. For each piece the model writes, Ollama also sends back the model's five strongest bets and its bet on the piece that was drawn (`"logprobs"` in `generate.request_body`). These are the model's own percentages: changing the temperature does not change them, it only changes the raffle. The raffle has two more fixed rules, written in `config.py`: only the 40 strongest bets take part, and among them only the smallest group that adds up to 90%.
+Every step above happens inside Ollama, but the project asks to see the result of two of them. For each piece the model writes, Ollama also sends back the model's five strongest bets and its bet on the piece that was drawn (`"logprobs"` in `generate.request_body`). These are the model's own percentages: changing the temperature does not change them; it only changes the raffle. The raffle has two more fixed rules, written in `config.py`: only the 40 strongest bets take part, and among them only the smallest group that adds up to 90%.
 
 The page shows each piece as soon as it is drawn (`generate.stream`). When the raffle picks a piece that was not the strongest bet, that piece turns yellow, and hovering over any piece shows its bets (`app.highlighted`). At temperature 0.8, one chronicle about Copacabana had 340 pieces, and 70 of them were not the favourite. At temperature 0, none are.
+
+The Compare tab writes the same theme twice, at two temperatures, side by side. As long as both raffles pick the same piece, the two texts are identical. The page finds the first piece where they differ (`generate.first_split`) and shows both sides' bets there, and the bets are the same: in one Copacabana run, after "The sun", both sides gave " beats" 45% and " beat" 25%; temperature 0 took " beats", temperature 1.2 took " beat". In another run, they split at the second piece: " sun" 72% against " sand" 5%, and temperature 1.2 drew the 5% ticket. From there, each side bets on what it has written so far, so the two texts go different ways.
 
 The text ends when the model draws its end piece, or when it reaches 600 pieces (`config.MAX_PIECES`), and the page says which. Three short paragraphs take about 300.
 
@@ -67,6 +69,10 @@ Repeat until it stops
 - generate.py, stream(): one Piece per drawn piece, then Finished with Ollama's done_reason.
 - config.py, MAX_PIECES = 600, sent as num_predict: "stop" means the model drew its end piece, "length" means it hit this limit.
 - Ollama's context on this machine: 4,096 pieces (ollama ps).
+
+Two temperatures, side by side
+- generate.py, first_split(): the first piece where two texts differ. Why are the bets at that piece the same on both sides?
+- app.py, the Compare tab; or the command line: python -m textgen "<theme>" --temperature 0 --versus 1.2.
 
 Same theme, same text?
 - At temperature 0, Result.surprises is always 0. Is the text then always the same? (See CLAUDE.md: the first call after the model loads flipped a near-tie at piece 27.)
