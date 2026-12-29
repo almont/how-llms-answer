@@ -10,19 +10,19 @@ The model never sees your sentence as letters or as whole words. First, a fixed 
 
 <!-- Guiding question: why does the model need coordinates instead of words? -->
 
-A piece's number is just a label, like a locker number: locker 512 is not "close" to locker 513 in meaning. So each piece is swapped for a long list of coordinates, a point in a space with hundreds of directions. These coordinates were learned during training, so pieces used in similar ways end up near each other: "planet" lands near "moon", far from "sandwich". The position of each piece in the sentence is also mixed in, because "dog bites man" and "man bites dog" use the same pieces.
+A piece's number is just a label, like a locker number: locker 512 is not "close" to locker 513 in meaning. So each piece is swapped for a long list of coordinates: in `llama3.2:3b`, 3,072 of them, a point in a space with 3,072 directions. These coordinates were learned during training, so pieces used in similar ways end up near each other: "planet" lands near "moon", far from "sandwich". The position of each piece in the sentence is also mixed in, because "dog bites man" and "man bites dog" use the same pieces.
 
 ## Each piece looks at the others
 
 <!-- Guiding question: how does the model understand an ambiguous word from its context? -->
 
-A word like "bank" starts with the same coordinates whether you mean a river bank or a savings bank. Then, layer after layer, every piece looks back at the pieces before it and decides how much each one matters to it. If "river" is nearby, "bank" pulls in some of its meaning and its coordinates shift toward the river sense. After many layers, each piece carries the meaning it has in this sentence, not just in the dictionary.
+A word like "bank" starts with the same coordinates whether you mean a river bank or a savings bank. Then, layer after layer (28 of them in `llama3.2:3b`), every piece looks back at the pieces before it and decides how much each one matters to it. If "river" is nearby, "bank" pulls in some of its meaning and its coordinates shift toward the river sense. After many layers, each piece carries the meaning it has in this sentence, not just in the dictionary.
 
 ## The model bets on the next piece
 
 <!-- Guiding question: what comes out of the last layer? -->
 
-At the end of the last layer, the model looks at the final piece and gives a score to every piece in its dictionary: how likely each one is to come next. The scores are turned into percentages that add up to 100%. After "The capital of France is", `llama3.2:3b` gives " Paris" about 61%, " located" about 10%, and spreads the rest over thousands of other pieces. The model does not write a sentence. It only produces this list of bets for one piece.
+At the end of the last layer, the model looks at the final piece and gives a score to every piece in its dictionary: how likely each one is to come next. The scores are turned into percentages that add up to 100%. After "The capital of France is", `llama3.2:3b` gives " Paris" about 61%, " located" about 10%, and spreads the rest over the other 128,000 or so pieces in its dictionary. The model does not write a sentence. It only produces this list of bets for one piece.
 
 ## Someone draws a ticket
 
@@ -40,7 +40,7 @@ The drawn piece is added to the end of the text, and the whole process runs agai
 
 <!-- Guiding question: where do the retrieved excerpts enter this path, and what does that change? -->
 
-This project adds a step before the model reads anything: it searches 104 Wikipedia-style articles for the passages most related to the question. Two searches run side by side. One compares meaning, using a separate small model (`nomic-embed-text`) that turns the question and every passage into coordinates. The other matches keywords. Their results are merged and the top 5 passages are kept (`pipeline.answer`, `store.search_dense`, `store.search_lexical`, `search.rrf`). If even the best passage is not close enough in meaning, the model is not called at all, and the system says it could not find the answer (`search.passes_threshold`).
+This project adds a step before the model reads anything: it searches 104 Wikipedia-style articles for the passages most related to the question. Two searches run side by side. One compares meaning, using a separate small model (`nomic-embed-text`) that turns the question and every passage into coordinates: 768 of them, fewer than the answer model's 3,072, in a space of its own. The other matches keywords. Their results are merged and the top 5 passages are kept (`pipeline.answer`, `store.search_dense`, `store.search_lexical`, `search.rrf`). If even the best passage is not close enough in meaning, the model is not called at all, and the system says it could not find the answer (`search.passes_threshold`).
 
 The passages do not go into the model through a special door. They are pasted into the text as numbered excerpts, followed by the question and a few rules, such as "use only the excerpts" and "cite [1], [2]" (`pipeline.SYSTEM_PROMPT`, `pipeline.build_answer_message`). For the model, they are just more pieces to look at. That is what changes the bets: when " Kepler-16b" is in the excerpts, the pieces of the answer can look at it, and it becomes a likely next piece.
 
