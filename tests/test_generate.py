@@ -58,3 +58,23 @@ def test_an_error_from_the_model_server_is_raised(monkeypatch):
     monkeypatch.setattr(generate, "_client", httpx.Client(base_url="http://x", transport=httpx.MockTransport(handler)))
     with pytest.raises(RuntimeError, match="model not found"):
         generate.generate("theme")
+
+
+def test_each_piece_is_handed_over_as_soon_as_it_is_drawn(ollama):
+    seen = []
+    generate.generate("theme", on_piece=lambda p: seen.append(p.text))
+    assert seen == ["The", " sea", " hums"]
+
+
+def _result(*pieces: str) -> generate.Result:
+    return generate.Result("".join(pieces), [generate.Piece(p, 1.0, []) for p in pieces])
+
+
+@pytest.mark.parametrize(("a", "b", "split"), [
+    (("The", " sea", " hums"), ("The", " sea", " hums"), None),   # identical
+    (("The", " sea", " hums"), ("The", " sea", " is"), 2),        # third piece differs
+    (("A",), ("The",), 0),                                          # differ from the start
+    (("The", " sea"), ("The", " sea", " hums"), 2),               # one stops earlier
+])
+def test_first_split_is_the_first_piece_where_the_texts_differ(a, b, split):
+    assert generate.first_split(_result(*a), _result(*b)) == split

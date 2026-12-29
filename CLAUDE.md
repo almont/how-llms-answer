@@ -7,9 +7,9 @@ Study project: a theme becomes a short chronicle (English, three paragraphs) wri
 
 ## Code
 
-- `src/textgen/generate.py`: `SYSTEM_PROMPT`, `request_body()` (every drawing rule is sent explicitly), `stream()` (yields each `Piece` with its bets, then `Finished`), `generate()`.
+- `src/textgen/generate.py`: `SYSTEM_PROMPT`, `request_body()` (every drawing rule is sent explicitly), `stream()` (yields each `Piece` with its bets, then `Finished`), `generate()` (with `on_piece` for live display), `first_split()` (first piece where two texts differ).
 - `src/textgen/config.py`: model, default temperature, `TOP_BETS`, `MAX_PIECES`, `TOP_K`, `TOP_P`.
-- `src/textgen/app.py`: Streamlit page; the result is kept in `st.session_state` so the filter toggle does not call the model again.
+- `src/textgen/app.py`: Streamlit page with two tabs, Write and Compare; results are kept in `st.session_state` so widgets such as the filter toggle do not call the model again.
 - `src/textgen/__main__.py`: command line.
 
 ## Commands (verified 2026-12-29)
@@ -27,4 +27,5 @@ Study project: a theme becomes a short chronicle (English, three paragraphs) wri
 - Measured for the explainer: " Paris" 60.7%/61.2%, " located" 9.5%, then " not" and "..." swap around 3.7–3.9% between runs; " Hoth" is " H" + "oth". `llama3.2:3b`: 3,072 coordinates per piece, 28 layers, 128,256-piece vocabulary, 3.21 billion parameters (`/api/show`); `nomic-embed-text` returns 768 numbers.
 - Context: Ollama loads `llama3.2:3b` with 4,096 pieces on this machine (`ollama ps`), although the model allows 131,072.
 - Temperature 0 always draws the favourite, but the text is not always identical: the first call after the model loads gave a different text from later calls, in two load cycles (281 vs 299 pieces for "A day at Copacabana beach"). At piece 27 the numbers differed slightly and a near-tie flipped (" Beach" 19.41% vs " Women" 18.59% on the first call; 19.11% vs 19.29% later). Later calls repeat exactly. Cause not tested (possibly reuse of the cached prompt). The integration test warms up first.
+- Comparing temperature 0 with 1.2 on "A day at Copacabana beach" (2 runs): the texts split at piece 3 (" beats" 45% vs " beat" 25%) and at piece 2 (" sun" 72% vs " sand" 5%), with identical bets on both sides at the split.
 - The first answer after loading takes longer; after a reboot Ollama may fall back to CPU ("GPU discovery watchdog timed out"); `docker compose restart ollama` fixed it in the previous project.
