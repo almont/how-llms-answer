@@ -12,6 +12,7 @@ Study project: a theme becomes a short chronicle (English, three paragraphs) wri
 - `src/textgen/app.py`: Streamlit page with three tabs, Write, Compare and Inside the model (the model is loaded on a button press, once per server, with `st.cache_resource`); results are kept in `st.session_state` so widgets such as the filter toggle do not call the model again.
 - `src/textgen/inside.py`: the "Inside the model" tab's engine. Loads the GGUF file Ollama runs with `transformers` on the CPU in bfloat16 (`load()`), and `Model.look()` returns the pieces with the start piece, the first coordinates, the last piece's attention per layer (mean over heads), the bets after each layer and the final bets; `neighbours()` and `similarity()` compare input coordinates. `missing()` says what is not installed. Heavy imports stay inside functions, so the rest runs without the `inside` group.
 - `src/textgen/__main__.py`: command line.
+- `measurements/`: scripts that reproduce the Learnings below (`draw_order.py`, `prompt_cache.py`, `first_piece.py`); not run by pytest.
 
 ## Commands (verified 2026-12-29)
 
