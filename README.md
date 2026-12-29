@@ -55,6 +55,10 @@ uv run pytest -q -m inside       # the Inside tab's model run here; needs the in
 
 The unit tests for the Inside tab use a tiny random model and are skipped when the `inside` group is not installed (as in CI).
 
+## Measurements
+
+[measurements/](measurements/): the scripts behind the numbers in the explainer (order of the draw, the prompt cache at temperature 0, attention to the first piece), with the results recorded on this machine.
+
 ## History
 
 This repository started from the local RAG of the project from-prompt-to-token. The RAG was removed when the goal became writing from a theme; it is still in this repository's git history.
