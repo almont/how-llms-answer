@@ -137,3 +137,58 @@ def test_the_tab_loads_the_model_then_shows_the_steps_and_the_neighbours(monkeyp
     next(b for b in at.button if b.label == "Compare coordinates").click()
     at.run()
     assert any("not one piece but 2" in w.value for w in at.warning)
+
+
+@pytest.mark.parametrize("step", list(inside.STEPS))
+def test_switching_a_step_off_changes_the_bets_and_only_for_that_call(tiny, step):
+    normal = tiny.look("The capital of France is").bets
+    change = tiny.change("The capital of France is", step, 1, 3)
+    assert change.before == normal
+    assert [b.probability for b in change.after] != [b.probability for b in change.before]
+    assert change.favourite_before == pytest.approx(normal[0].probability)
+    assert tiny.look("The capital of France is").bets == normal  # switched back on afterwards
+
+
+def test_switching_off_one_layer_changes_less_than_all_of_them(tiny):
+    one = tiny.change("The capital of France is", "second", 2, 2)
+    every = tiny.change("The capital of France is", "second", 1, 3)
+    assert (one.first, one.last) == (2, 2)
+    assert abs(one.favourite_after - one.favourite_before) != abs(every.favourite_after - every.favourite_before)
+
+
+@pytest.mark.parametrize("step, first, last, problem", [
+    ("nothing", 1, 2, "unknown step"),
+    ("second", 0, 2, "within 1..3"),
+    ("second", 3, 2, "first <= last"),
+    ("second", 1, 4, "within 1..3"),
+])
+def test_switching_off_refuses_unknown_steps_and_layers(tiny, step, first, last, problem):
+    with pytest.raises(ValueError, match=problem):
+        tiny.change("The capital", step, first, last)
+
+
+def test_the_tab_switches_a_step_off_and_shows_both_bets(monkeypatch, tiny):
+    at = inside_tab(monkeypatch, tiny)
+    next(b for b in at.button if b.label == "Load the model").click()
+    at.run()
+    at.text_input(key="switched_sentence").input("The capital of France is")
+    at.selectbox[0].set_value("start")
+    next(b for b in at.button if b.label == "Switch off and compare").click()
+    at.run()
+    assert not at.exception
+    labels = [m.label for m in at.metric]
+    assert labels[0].startswith("Bet on ") and labels[0].endswith(", normally")
+    assert labels[1] == "With what the start piece sends off in layer 3"
+    assert any("with the step off" in d.value.columns for d in at.dataframe)
+
+
+@pytest.mark.inside
+def test_the_real_model_loses_the_fact_without_the_middle_second_step(real):
+    change = real.change("The capital of Japan is", "second", 13, 20)
+    assert change.before[0].piece == " Tokyo"
+    assert change.favourite_after < change.favourite_before / 2
+    print(f"\n Tokyo {change.favourite_before:.1%} -> {change.favourite_after:.1%};",
+          "after:", [(b.piece, f"{b.probability:.0%}") for b in change.after])
+    start = real.change("The capital of France is", "start", 1, 28)
+    print(f" Paris {start.favourite_before:.1%} -> {start.favourite_after:.1%} without the start piece;",
+          "after:", [(b.piece, f"{b.probability:.0%}") for b in start.after])

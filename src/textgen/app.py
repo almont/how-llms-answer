@@ -213,6 +213,22 @@ def show_look(look: inside.Look) -> None:
                "a different way (on the CPU, in bfloat16), so the percentages can differ slightly.")
 
 
+def show_change(change: inside.Change) -> None:
+    favourite = visible(change.before[0].piece)
+    layers = f"layer {change.first}" if change.first == change.last else f"layers {change.first} to {change.last}"
+    left, right = st.columns(2)
+    left.metric(f"Bet on {favourite}, normally", f"{change.favourite_before:.1%}")
+    right.metric(f"With {inside.STEPS[change.step]} off in {layers}", f"{change.favourite_after:.1%}",
+                 delta=f"{(change.favourite_after - change.favourite_before) * 100:+.1f} points")
+    left.dataframe([{"normal bets": visible(b.piece), "probability": f"{b.probability:.1%}"} for b in change.before],
+                   hide_index=True)
+    right.dataframe([{"with the step off": visible(b.piece), "probability": f"{b.probability:.1%}"}
+                     for b in change.after], hide_index=True)
+    st.caption("Measured on many sentences: switching off the first layers breaks everything; the second step "
+               "of layers 13 to 20 matters most for facts from memory; what the start piece sends brings nothing "
+               "about the sentence, but the bets fall apart without it.")
+
+
 with inside_tab:
     st.markdown("Ollama only sends back the final bets. This tab runs the same `llama3.2:3b` weights here, "
                 "on the CPU, to show the steps before them, as in the explainer's sections.")
@@ -238,6 +254,25 @@ with inside_tab:
                 st.session_state.inside_look = model.look(sentence)
         if "inside_look" in st.session_state:
             show_look(st.session_state.inside_look)
+
+        st.divider()
+        st.subheader("Switch a step off")
+        st.markdown("Remove one step in a range of layers and see how the final bets change. "
+                    "The scripts in `measurements/` run the same tests on many sentences.")
+        layer_count = model.model.config.num_hidden_layers
+        with st.form("switch_off"):
+            switched_sentence = st.text_input("The beginning of a sentence", value="The capital of Japan is",
+                                              key="switched_sentence")
+            step = st.selectbox("Step to switch off", list(inside.STEPS), format_func=inside.STEPS.get)
+            first, last = st.slider("In layers", 1, layer_count, (min(13, layer_count), min(20, layer_count)))
+            switched = st.form_submit_button("Switch off and compare")
+        if switched and not switched_sentence.strip():
+            st.warning("Type the beginning of a sentence first.")
+        elif switched:
+            with st.spinner("⏳ Running the sentence twice: normally and with the step off…"):
+                st.session_state.inside_change = model.change(switched_sentence, step, first, last)
+        if "inside_change" in st.session_state:
+            show_change(st.session_state.inside_change)
 
         st.divider()
         st.subheader("Which words have nearby coordinates?")
