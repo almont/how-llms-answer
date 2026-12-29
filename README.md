@@ -41,7 +41,8 @@ Ollama listens on `127.0.0.1:11434`. Override with `TEXTGEN_OLLAMA_URL`; change 
 ## What the numbers mean
 
 - **Bets** are the model's own percentages for the next piece (Ollama `logprobs`). Temperature does not change them.
-- **Temperature** changes the draw: at 0 the favourite always wins; higher values let weaker bets win more often. The draw also keeps only the 40 strongest bets and, among them, the smallest group that holds 90% (`top_k` 40, `top_p` 0.9, Ollama's defaults, set in `src/textgen/config.py`).
+- **Temperature** changes the draw: at 0 the favourite always wins; higher values let weaker bets win more often. The draw also keeps only the 40 strongest bets and, among them, the smallest group that holds 90% (`top_k` 40, `top_p` 0.9, Ollama's defaults, set in `src/textgen/config.py`). Measured order: the 40 are kept first and their bets recalculated among them, then the 90% cut is made on those, and temperature acts last, among what is left.
+- **Same theme at temperature 0**: the text repeats when Ollama reuses the prompt from its cache (the same theme ran just before). Computed from scratch, the numbers come out slightly different and a near-tie can flip, so the first text can differ.
 - **Stopped because**: the model drew its end piece, or it reached the limit of 600 pieces.
 
 ## Tests

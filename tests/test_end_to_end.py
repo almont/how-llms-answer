@@ -9,8 +9,9 @@ THEME = "A day at Copacabana beach"
 
 
 def test_at_temperature_zero_every_piece_is_the_favourite_and_the_text_repeats():
-    # The first call after the model loads can differ: its numbers come out slightly different, and a
-    # near-tie flips (" Beach" 19.41% vs " Women" 18.59%, then 19.11% vs 19.29%). Compare later calls.
+    # A prompt computed from scratch and the same prompt reused from Ollama's cache give slightly different
+    # numbers, and a near-tie flips (" Beach" 19.41% vs " Women" 18.59%, then 19.11% vs 19.29%). Run once
+    # first, so both compared calls reuse the cache.
     generate.generate(THEME, temperature=0)
     first = generate.generate(THEME, temperature=0)
     second = generate.generate(THEME, temperature=0)
