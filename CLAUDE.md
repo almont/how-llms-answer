@@ -9,7 +9,8 @@ Study project: a theme becomes a short chronicle (English, three paragraphs) wri
 
 - `src/textgen/generate.py`: `SYSTEM_PROMPT`, `request_body()` (every drawing rule is sent explicitly), `stream()` (yields each `Piece` with its bets, then `Finished`), `generate()` (with `on_piece` for live display), `first_split()` (first piece where two texts differ).
 - `src/textgen/config.py`: model, default temperature, `TOP_BETS`, `MAX_PIECES`, `TOP_K`, `TOP_P`.
-- `src/textgen/app.py`: Streamlit page with two tabs, Write and Compare; results are kept in `st.session_state` so widgets such as the filter toggle do not call the model again.
+- `src/textgen/app.py`: Streamlit page with three tabs, Write, Compare and Inside the model (the model is loaded on a button press, once per server, with `st.cache_resource`); results are kept in `st.session_state` so widgets such as the filter toggle do not call the model again.
+- `src/textgen/inside.py`: the "Inside the model" tab's engine. Loads the GGUF file Ollama runs with `transformers` on the CPU in bfloat16 (`load()`), and `Model.look()` returns the pieces with the start piece, the first coordinates, the last piece's attention per layer (mean over heads), the bets after each layer and the final bets; `neighbours()` and `similarity()` compare input coordinates. `missing()` says what is not installed. Heavy imports stay inside functions, so the rest runs without the `inside` group.
 - `src/textgen/__main__.py`: command line.
 
 ## Commands (verified 2026-12-29)
@@ -18,6 +19,7 @@ Study project: a theme becomes a short chronicle (English, three paragraphs) wri
 - Install: `uv sync --python 3.13`.
 - Unit tests: `uv run pytest -q` (fake Ollama in `tests/conftest.py`, same line format as the real one).
 - Integration tests: `uv run pytest -q -m integration` (about 30 s).
+- Inside tab: `uv sync --python 3.13 --group inside` (CPU torch from the PyTorch CPU index), and the model file copied with the `docker cp` line in README (`inside.FETCH_COMMAND`). Tests: `uv run pytest -q -m inside` (about 2 minutes, loads the real model). Without the group, its unit tests are skipped (as in CI).
 - Page: `uv run streamlit run src/textgen/app.py` (http://localhost:8501). Command: `uv run python -m textgen "<theme>" [--temperature T] [--inside]`.
 
 ## Learnings (Ollama 0.40.15, llama3.2:3b, GTX 1650 4 GB)
@@ -29,3 +31,7 @@ Study project: a theme becomes a short chronicle (English, three paragraphs) wri
 - Temperature 0 always draws the favourite, but the text is not always identical: the first call after the model loads gave a different text from later calls, in two load cycles (281 vs 299 pieces for "A day at Copacabana beach"). At piece 27 the numbers differed slightly and a near-tie flipped (" Beach" 19.41% vs " Women" 18.59% on the first call; 19.11% vs 19.29% later). Later calls repeat exactly. Cause not tested (possibly reuse of the cached prompt). The integration test warms up first.
 - Comparing temperature 0 with 1.2 on "A day at Copacabana beach" (2 runs): the texts split at piece 3 (" beats" 45% vs " beat" 25%) and at piece 2 (" sun" 72% vs " sand" 5%), with identical bets on both sides at the split.
 - The first answer after loading takes longer; after a reboot Ollama may fall back to CPU ("GPU discovery watchdog timed out"); `docker compose restart ollama` fixed it in the previous project.
+- Inside the model (`transformers` 5.27, CPU, bfloat16, GGUF file from Ollama's volume): loading takes about 1.5 minutes and 9.6 GB of memory (float32 needed 13.4 GB). Without the start piece `<|begin_of_text|>` the bets drift (" Paris" 60.2%, " located" missing from the top 5); with it, " Paris" 61.9%, " located" 8.9%, "..." 3.7%, " not" 3.5%, close to Ollama.
+- Bets after each layer, "The capital of France is": " Paris" is at 0% up to layer 17, " located" leads at layers 17–19 (54% at 18), " Paris" takes over at 20 (45%), peaks at 98% around layer 26, and the last two layers bring it back to 62%.
+- In the last layer, the last piece " is" puts 74% of its attention on the start piece, 15% on itself and 6% on " France".
+- Input coordinates: " planet"·" moon" 0.215, " planet"·" sandwich" 0.036 (cosine). The nearest pieces to " planet" are spellings (" Planet" 0.77, "planet", " planets"); " Earth" is 8th (0.36).
