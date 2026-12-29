@@ -48,6 +48,10 @@ The page shows each piece as soon as it is drawn (`generate.stream`). When the r
 
 The Compare tab writes the same theme twice, at two temperatures, side by side. As long as both raffles pick the same piece, the two texts are identical. The page finds the first piece where they differ (`generate.first_split`) and shows both sides' bets there, and the bets are the same: in one Copacabana run, after "The sun", both sides gave " beats" 45% and " beat" 25%; temperature 0 took " beats", temperature 1.2 took " beat". In another run, they split at the second piece: " sun" 72% against " sand" 5%, and temperature 1.2 drew the 5% ticket. From there, each side bets on what it has written so far, so the two texts go different ways.
 
+The Inside the model tab goes where Ollama does not. It loads the same model file and runs it on this machine's processor (`inside.load`), so it can show the steps above for the beginning of a sentence (`inside.Model.look`). "The capital of France is" becomes six pieces: the five words plus a start piece that the model always expects. Each piece becomes 3,072 coordinates, and the tab lists the first eight. It can also compare words: the coordinates of " planet" point closer to " moon" (0.215, on a scale where 1 means the same direction) than to " sandwich" (0.036), but the closest pieces of all are other spellings of the same word, such as " Planet" (0.77).
+
+For each of the 28 layers, the tab shows how the last piece, " is", shares its attention among the pieces up to itself. In the last layer, 74% goes to the start piece, which the model seems to use as a place to put attention it does not need; " is" keeps 15% for itself, and " France" gets 6%. The tab also asks what the model would bet if it stopped after each layer. Up to layer 17, " Paris" gets nothing, and " located" leads at layers 17 to 19. At layer 20, " Paris" takes over with 45%; it reaches 98% around layer 26, and the last two layers bring it down to 62%, close to the 61% that Ollama gives.
+
 The text ends when the model draws its end piece, or when it reaches 600 pieces (`config.MAX_PIECES`), and the page says which. Three short paragraphs take about 300.
 
 Temperature 0 does not promise exactly the same text every time. The favourite always wins, but which piece is the favourite can depend on tiny differences in the arithmetic. The first time the model ran after being loaded, piece 27 of the Copacabana chronicle was a near-tie: " Beach" 19.4% against " Women" 18.6%. On later runs, " Women" was ahead, 19.3% against 19.1%, and from there the two texts went different ways. The later runs then repeated each other exactly.
@@ -73,6 +77,12 @@ Repeat until it stops
 Two temperatures, side by side
 - generate.py, first_split(): the first piece where two texts differ. Why are the bets at that piece the same on both sides?
 - app.py, the Compare tab; or the command line: python -m textgen "<theme>" --temperature 0 --versus 1.2.
+
+Inside the model (optional: uv sync --group inside, and the model file; see README)
+- inside.py, load(): the same GGUF file Ollama runs, loaded with transformers on the CPU (bfloat16). Why does Ollama not show these steps?
+- inside.py, Model.look(): the pieces with the start piece, the first coordinates, the last piece's attention per layer, and the bets after each layer. Why do the bets drift when the start piece is left out?
+- inside.py, Model.neighbours() and similarity(): which pieces have nearby coordinates.
+- app.py, the "Inside the model" tab.
 
 Same theme, same text?
 - At temperature 0, Result.surprises is always 0. Is the text then always the same? (See CLAUDE.md: the first call after the model loads flipped a near-tie at piece 27.)
