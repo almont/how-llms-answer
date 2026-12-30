@@ -178,7 +178,7 @@ def test_the_tab_switches_a_step_off_and_shows_both_bets(monkeypatch, tiny):
     assert not at.exception
     labels = [m.label for m in at.metric]
     assert labels[0].startswith("Bet on ") and labels[0].endswith(", normally")
-    assert labels[1] == "With what the start piece sends off in layer 3"
+    assert labels[1] == "With what the first piece sends off in layer 3"
     assert any("with the step off" in d.value.columns for d in at.dataframe)
 
 
@@ -192,3 +192,24 @@ def test_the_real_model_loses_the_fact_without_the_middle_second_step(real):
     start = real.change("The capital of France is", "start", 1, 28)
     print(f" Paris {start.favourite_before:.1%} -> {start.favourite_after:.1%} without the start piece;",
           "after:", [(b.piece, f"{b.probability:.0%}") for b in start.after])
+
+
+def test_a_model_without_a_start_piece_starts_with_the_text(tiny):
+    plain = inside.Model(Tokenizer(), tiny.model, start=False)
+    look = plain.look("The capital of France is")
+    assert look.pieces[0] == (1, " The") and not look.start
+    assert len(look.attention[0]) == 5
+
+
+def test_the_model_file_says_whether_to_add_a_start_piece():
+    class Field:
+        def __init__(self, value):
+            self.parts, self.data = [None, [value]], [1]
+
+    class Reader:
+        def __init__(self, fields):
+            self.fields = fields
+
+    assert inside.uses_start_piece(Reader({"tokenizer.ggml.add_bos_token": Field(False)})) is False
+    assert inside.uses_start_piece(Reader({"tokenizer.ggml.add_bos_token": Field(True)})) is True
+    assert inside.uses_start_piece(Reader({})) is True
