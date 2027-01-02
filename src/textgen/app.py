@@ -177,7 +177,10 @@ def show_look(look: inside.Look) -> None:
     st.subheader("1 · Text becomes pieces")
     st.dataframe([{"#": n, "piece": visible(p), "number in the dictionary": number}
                   for n, (number, p) in enumerate(look.pieces)], hide_index=True)
-    st.caption(f"`{look.pieces[0][1]}` is the start piece. Ollama adds it too, and the model always expects it.")
+    if look.start:
+        st.caption(f"`{look.pieces[0][1]}` is the start piece. Ollama adds it too, and the model always expects it.")
+    else:
+        st.caption("This model uses no start piece: the text's own first piece comes first.")
 
     st.subheader("2 · Pieces become numbers")
     shown = len(look.coordinates[0])
@@ -224,9 +227,10 @@ def show_change(change: inside.Change) -> None:
                    hide_index=True)
     right.dataframe([{"with the step off": visible(b.piece), "probability": f"{b.probability:.1%}"}
                      for b in change.after], hide_index=True)
-    st.caption("Measured on many sentences: switching off the first layers breaks everything; the second step "
-               "of layers 13 to 20 matters most for facts from memory; what the start piece sends brings nothing "
-               "about the sentence, but the bets fall apart without it.")
+    st.caption("Measured on a few sentences with llama3.2:3b: switching off the first layers breaks everything; the "
+               "second step of layers 13 to 20 matters most for facts from memory; what the start piece sends brings "
+               "nothing about the sentence, but the bets fall apart without it. Other models use other layers: in "
+               "qwen3:4b it is layers 29 to 32 of 36.")
 
 
 with inside_tab:

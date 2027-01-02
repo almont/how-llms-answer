@@ -52,19 +52,20 @@ class Neighbour:
 
 @dataclass
 class Look:
-    pieces: list[tuple[int, str]]  # (number in the dictionary, text), the start piece first
+    pieces: list[tuple[int, str]]  # (number in the dictionary, text), the start piece first if the model uses one
     coordinates: list[list[float]]  # the first few coordinates of each piece, before any layer
     size: int  # how many coordinates each piece has
     attention: list[list[float]]  # [layer][piece]: share of the last piece's attention, averaged over heads
     layers: list[Layer]
     bets: list[Bet]  # the final bets, the same kind Ollama sends back
+    start: bool = True  # whether the first piece is a start piece added in front of the text
 
 
 # What can be switched off in a range of layers (measurements/ runs the same tests on many sentences).
 STEPS = {
     "second": "the second step (each piece on its own)",
     "looking": "the looking step (attention)",
-    "start": "what the start piece sends",
+    "start": "what the first piece sends",  # the start piece, in models that use one
 }
 
 
@@ -82,11 +83,15 @@ class Change:
 
 
 class Model:
-    """A loaded model and its tokenizer. Only uses encode(), decode() and bos_token_id of the tokenizer."""
+    """A loaded model and its tokenizer. Only uses encode(), decode() and bos_token_id of the tokenizer.
 
-    def __init__(self, tokenizer, model):
+    `start`: whether the model expects a start piece in front of the text (llama3.2 does, qwen3 does not).
+    """
+
+    def __init__(self, tokenizer, model, start: bool = True):
         self.tokenizer = tokenizer
         self.model = model.eval()
+        self.start = start and tokenizer.bos_token_id is not None
         self._norms = None
         self._off: dict[str, set[int]] = {step: set() for step in STEPS}
         self._hooked = False
@@ -99,7 +104,7 @@ class Model:
             def hook(module, inputs, output):
                 if n not in self._off[step]:
                     return output
-                if step == "start":  # the value vectors: what each piece sends; zero the start piece's
+                if step == "start":  # the value vectors: what each piece sends; zero the first piece's
                     output = output.clone()
                     output[:, 0] = 0
                     return output
@@ -113,6 +118,11 @@ class Model:
             layer.self_attn.register_forward_hook(zero("looking", n))
             layer.self_attn.v_proj.register_forward_hook(zero("start", n))
         self._hooked = True
+
+    def numbers(self, text: str) -> list[int]:
+        """The text's pieces as numbers, with the start piece in front if the model uses one."""
+        numbers = self.tokenizer.encode(text, add_special_tokens=False)
+        return [self.tokenizer.bos_token_id, *numbers] if self.start else numbers
 
     def _final_bets(self, numbers: list[int]):
         import torch
@@ -131,7 +141,7 @@ class Model:
             raise ValueError("the text is empty")
         if not self._hooked:
             self._hook()
-        numbers = [self.tokenizer.bos_token_id, *self.tokenizer.encode(text, add_special_tokens=False)]
+        numbers = self.numbers(text)
 
         def bets(probabilities) -> list[Bet]:
             values, ids = probabilities.topk(top)
@@ -164,7 +174,7 @@ class Model:
     def _look(self, text: str, top: int, shown_coordinates: int) -> Look:
         import torch
 
-        numbers = [self.tokenizer.bos_token_id, *self.tokenizer.encode(text, add_special_tokens=False)]
+        numbers = self.numbers(text)
         out = self.model(torch.tensor([numbers]), output_hidden_states=True, output_attentions=True)
 
         final = out.logits[0, -1].float().softmax(-1)
@@ -191,6 +201,7 @@ class Model:
             attention=[a[0, :, -1].float().mean(0).tolist() for a in out.attentions],
             layers=layers,
             bets=bets(final),
+            start=self.start,
         )
 
     def _vector(self, word: str):
@@ -230,8 +241,9 @@ class Model:
 
 
 def load(path: Path = MODEL_FILE) -> Model:
-    """Load the model on the CPU: about 1.5 minutes and 9 GB of memory."""
+    """Load the model on the CPU: about 1.5 minutes and 9 GB of memory for llama3.2:3b."""
     import torch
+    from gguf import GGUFReader
     from transformers import AutoModelForCausalLM, AutoTokenizer
     from transformers.utils import logging
 
@@ -240,4 +252,10 @@ def load(path: Path = MODEL_FILE) -> Model:
     model = AutoModelForCausalLM.from_pretrained(
         path.parent, gguf_file=path.name, dtype=torch.bfloat16, attn_implementation="eager"
     )
-    return Model(tokenizer, model)
+    return Model(tokenizer, model, start=uses_start_piece(GGUFReader(path)))
+
+
+def uses_start_piece(reader) -> bool:
+    """Whether the model file asks for a start piece in front of the text (tokenizer.ggml.add_bos_token)."""
+    field = reader.fields.get("tokenizer.ggml.add_bos_token")
+    return bool(field.parts[field.data[0]][0]) if field else True

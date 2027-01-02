@@ -13,7 +13,9 @@ favourite. If knowledge sits in the second step, zeroing it should hurt facts mo
 
 Needs the inside group and the model file (see README). Loads the model once: several minutes, 10 GB of memory.
 Run: uv run python measurements/second_step.py
+Another model file: TEXTGEN_MODEL_FILE=~/.cache/textgen/qwen3-4b.gguf uv run python measurements/second_step.py
 Recorded 2026-12-29: zeroing the second step in layers 13-20 hurts facts much more than copies; see CLAUDE.md.
+Recorded 2026-12-30 with qwen3:4b: the same happens in layers 29-32 of 36, not in the middle.
 """
 
 import statistics
@@ -64,7 +66,7 @@ for n, layer in enumerate(layers):
 
 
 def answer_bet(text: str, answer: str) -> tuple[float, bool]:
-    numbers = [tokenizer.bos_token_id, *tokenizer.encode(text, add_special_tokens=False)]
+    numbers = model.numbers(text)
     target = tokenizer.encode(answer, add_special_tokens=False)[0]  # the answer's first piece
     with torch.no_grad():
         bets = network(torch.tensor([numbers])).logits[0, -1].float().softmax(-1)
