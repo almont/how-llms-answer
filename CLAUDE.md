@@ -16,7 +16,7 @@ Study project: a theme becomes a short chronicle (English, three paragraphs) wri
 
 ## Commands (verified 2026-12-29)
 
-- Service: `docker compose up -d` (Ollama on 127.0.0.1:11434). `compose.yaml` pins the project name `from-prompt-to-token` to reuse that project's Ollama volume, where the models are already pulled. That project's Postgres container and volume still exist; Compose may warn about an orphan container.
+- Service: `docker compose up -d` (Ollama on 127.0.0.1:11434). `compose.yaml` pins the project name `from-prompt-to-token` to reuse that project's Ollama volume. Check the models with `docker compose exec ollama ollama list`; if `llama3.2:3b` is missing (the volume was empty on 2027-01-02), run `docker compose exec ollama ollama pull llama3.2:3b` (2 GB). That project's Postgres container and volume still exist; Compose may warn about an orphan container.
 - Install: `uv sync --python 3.13`.
 - Unit tests: `uv run pytest -q` (fake Ollama in `tests/conftest.py`, same line format as the real one).
 - Integration tests: `uv run pytest -q -m integration` (about 30 s).
